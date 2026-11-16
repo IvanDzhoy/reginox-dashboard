@@ -238,7 +238,7 @@ table.cash tr.grp th.g-in,table.cash tr.grp th.g-out,table.cash tr.grp th.g-res{
   <div class="nav-item" onclick="showPage('money')"><span class="nav-idx">05</span>Деньги</div>
   <div class="nav-item" onclick="showPage('ozon')"><span class="nav-idx">06</span>ОЗОН детально</div>
   <div class="nav-foot">
-    Все данные - 06.11.2026
+    Данные - 06.11.2026<br>ОЗОН - 16.11.2026
   </div>
 </aside>
 <main class="main">
@@ -469,7 +469,8 @@ const CP = {
   ]
 };
 
-// ОЗОН детально (источник: ОЗОН_начисления_2526.csv)
+// ОЗОН детально (источник: ОЗОН_начисления_2526.csv; Июл, Авг и Ноя 1-16 - кабинет продавца на 16.11.2026;
+//   Ноя: units=null, штуки за неполный месяц несопоставимы с деньгами, в расчетах на единицу месяц пропускается)
 const OZ = {
   '2025':{
     months:M25,
@@ -486,16 +487,16 @@ const OZ = {
   },
   '2026':{
     months:M26,
-    units:     [1105,1004,1161,1142,959,902,1030,1451,1042,808,147],
-    gross:     [1114809,1003738,1136140,1201853,1198184,1119984,1191762,1590187,1537916,1191614,191271],
-    commission:[400414, 361346, 408389, 520429, 539333,503993, 535730, 717669, 737290, 571975, 76255],
-    delivery:  [ 61484,  50340,  62358,  78069,  78616, 84906,  74059, 101261,  97716,  74647, 10825],
-    agents:    [ 28761,  18053,  19638,  18547,  20110, 18436,  30714,  49621,  40180,  32311,  3543],
-    fbo:       [  4785,   6131,   4796,   3884,   7055,  8637,  13436,   4794,   2699,   5562,   244],
-    adv:       [ 61391,  62038,  57593,  54631,  69917, 63453,  75871, 100323, 126809,  41022,  6004],
-    other:     [  9750,     75,  16099,    274,    330,   235,     75,    205,    140,   8905,    10],
-    payout:    [548225, 502282, 566294, 526022, 485326,442637, 459836, 611391, 532382, 457192, 94390],
-    wh:        [50.8,50.0,50.2,56.2,59.5,60.5,61.4,61.6,65.4,61.6,50.7]
+    units:     [1105,1004,1161,1142,959,902,1030,1451,1042,808,null],
+    gross:     [1114809,1003738,1136140,1201853,1198184,1119984,1225388,1588984,1537916,1191614,782809],
+    commission:[400414, 361346, 408389, 520429, 539333,503993, 551425, 717669, 737290, 571975, 375748],
+    delivery:  [ 61484,  50340,  62358,  78069,  78616, 84906,  76029, 101261,  97716,  74647, 53491],
+    agents:    [ 28761,  18053,  19638,  18547,  20110, 18436,  31403,  49621,  40180,  32311, 13447],
+    fbo:       [  4785,   6131,   4796,   3884,   7055,  8637,  13485,   4794,   2699,   5562,  2129],
+    adv:       [ 61391,  62038,  57593,  54631,  69917, 63453,  77581, 100323, 126809,  41022, 42364],
+    other:     [  9750,     75,  16099,    274,    330,   235,     29,   3225,    140,   8905,    81],
+    payout:    [548225, 502282, 566294, 526022, 485326,442637, 475436, 612090, 532382, 457192, 295549],
+    wh:        [50.8,50.0,50.2,56.2,59.5,60.5,61.2,61.5,65.4,61.6,62.2]
   }
 };
 // =============================================================
@@ -960,6 +961,11 @@ function renderOzon(){
   const tFBO=s(oz.fbo);
   const totalWh=tGross>0?(tGross-tPay)/tGross*100:0;
   const tUnits=s(oz.units);
+  // месяцы без штук (null) не участвуют в расчетах на единицу
+  const withU=oz.units.map(u=>u>0);
+  const gU=s(oz.gross.filter((_,i)=>withU[i]));
+  const pU=s(oz.payout.filter((_,i)=>withU[i]));
+  const noU=oz.months.filter((_,i)=>!withU[i]).join(', ');
 
   document.getElementById('ozKpi').classList.add('six');
   document.getElementById('ozKpi').innerHTML=[
@@ -969,7 +975,7 @@ function renderOzon(){
     {l:'Комиссия Ozon',        v:fmt(tComm),               s:pct(tComm,tGross)+' от gross',              c:'#7c3aed'},
     {l:'Реклама и продвиж.',   v:fmt(tAdv),                s:pct(tAdv,tGross)+' от gross',               c:'#d97706'},
     {l:'Продано единиц',       v:fmtN(tUnits),
-     s:'витрина '+fmtN(tGross/tUnits)+' руб./шт, получено '+fmtN(tPay/tUnits), c:'#0891b2'}
+     s:'витрина '+fmtN(gU/tUnits)+' руб./шт, получено '+fmtN(pU/tUnits)+(noU?' (без '+noU+')':''), c:'#0891b2'}
   ].map(k=>`<div class="kpi-card">
     <div class="kpi-label">${k.l}</div>
     <div class="kpi-val" style="color:${k.c}">${k.v}</div>
@@ -1033,7 +1039,7 @@ function renderOzon(){
       <tbody>
         ${oz.months.map((m,i)=>`<tr>
           <td>${m}</td>
-          <td>${fmtN(oz.units[i])}</td>
+          <td>${oz.units[i]?fmtN(oz.units[i]):'-'}</td>
           <td>${fmtN(oz.gross[i])}</td>
           <td style="color:var(--muted)">${oz.units[i]?fmtN(oz.gross[i]/oz.units[i]):'-'}</td>
           <td style="color:#dc2626">${fmtN(oz.commission[i])}</td>
@@ -1050,7 +1056,7 @@ function renderOzon(){
           <td>ИТОГО</td>
           <td>${fmtN(tUnits)}</td>
           <td>${fmtN(tGross)}</td>
-          <td style="color:var(--muted)">${fmtN(tGross/tUnits)}</td>
+          <td style="color:var(--muted)">${fmtN(gU/tUnits)}</td>
           <td style="color:#dc2626">${fmtN(tComm)}</td>
           <td>${fmtN(tDel)}</td>
           <td>${fmtN(s(oz.agents))}</td>
@@ -1058,12 +1064,12 @@ function renderOzon(){
           <td>${fmtN(tAdv)}</td>
           <td>${fmtN(s(oz.other))}</td>
           <td style="color:#059669;font-weight:700">${fmtN(tPay)}</td>
-          <td style="color:#059669">${fmtN(tPay/tUnits)}</td>
+          <td style="color:#059669">${fmtN(pU/tUnits)}</td>
           <td><span class="mp ${mpc(100-totalWh)}">${totalWh.toFixed(1)}%</span></td>
         </tr>
       </tbody>
     </table>
-    <div class="note">Источник: выписка начислений ОЗОН. Ноя 2026 - неполный месяц (данные на 06.11). Поступления за Июл-Ноя рассчитаны по статьям начислений. «Руб/шт» - цена на витрине, «Получено/шт» - сколько дошло до компании после всех удержаний.
+    <div class="note">Источник: выписка начислений ОЗОН; Июл, Авг и Ноя заменены данными кабинета (Финансы - Экономика магазина) на 16.11.2026, Июн, Сен и Окт сверены с кабинетом. «Выплачено» = «Итого» в кабинете. Ноя 2026 - неполный месяц (1-16.11): штуки не показаны, так как кабинет считает деньги по дате начисления, а штуки по дате доставки, и за неполный период они несопоставимы; итоговые «Руб/шт» и «Получено/шт» считаются по месяцам со штуками. «Руб/шт» - цена на витрине, «Получено/шт» - сколько дошло до компании после всех удержаний. Штуки - из файла продаж: кабинет за Июл и Авг показывает на 7-10% меньше (958 и 1 304), поэтому показатели на штуку за эти месяцы приблизительные.
     Высокая доставка Сен 2025 - вероятная опечатка в исходнике ОЗОН (341 тыс.).</div>`;
 }
 
@@ -1251,7 +1257,8 @@ function showPage(id){
   document.getElementById('pageTitle').textContent=titles[id]||'';
   document.getElementById('pageKicker').textContent='Раздел '+(idx[id]||'');
   document.querySelector('.upd-tag').innerHTML = id==='money'
-    ? 'Финансы на: <b>06.11.2026</b>' : 'Данные на: <b>06.11.2026</b>';
+    ? 'Финансы на: <b>06.11.2026</b>'
+    : id==='ozon' ? 'ОЗОН на: <b>16.11.2026</b>' : 'Данные на: <b>06.11.2026</b>';
   // период и SKU-фильтр к разделу «Деньги» не применяются
   document.querySelector('.period-pills').style.display = id==='money' ? 'none' : '';
   renderPage();
